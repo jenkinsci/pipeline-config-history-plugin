@@ -390,6 +390,10 @@ public class FilePipelineItemHistoryDao implements PipelineItemHistoryDao {
   public void purgeEntriesByAge(int maxAge, WorkflowJob workflowJob) {
     File historyRootDirectory = getHistoryRootDirectory(workflowJob);
     final File[] configurationDirectories = historyRootDirectory.listFiles(PipelineHistoryFileFilter.getInstance());
+    if (configurationDirectories == null) {
+      // A Pipeline that has never run has no history directory yet.
+      return;
+    }
 
     Arrays.stream(configurationDirectories).forEach( timestampedHistoryDir ->  {
       if (isTooOld(maxAge, timestampedHistoryDir)) {
