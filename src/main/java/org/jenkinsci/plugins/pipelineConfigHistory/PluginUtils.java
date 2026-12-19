@@ -225,8 +225,12 @@ public final class PluginUtils {
       throw new IOException("Original build number not found: second build.xml corrupt.");
     }
 
-    return scriptElements1.item(0).getTextContent()
-        .equals(scriptElements2.item(0).getTextContent());
+    return normalizeLineEndings(scriptElements1.item(0).getTextContent())
+        .equals(normalizeLineEndings(scriptElements2.item(0).getTextContent()));
+  }
+
+  private static String normalizeLineEndings(String script) {
+    return script.replace("\r\n", "\n").replace('\r', '\n');
   }
 
   /**
