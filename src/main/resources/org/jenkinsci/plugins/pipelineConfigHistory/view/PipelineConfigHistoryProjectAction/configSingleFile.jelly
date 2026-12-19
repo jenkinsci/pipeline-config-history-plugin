@@ -51,7 +51,7 @@
                 <link rel="stylesheet" type="text/css" href="${rootURL}/plugin/pipeline-config-history/highlight.js/styles/xcode.css"/>
                 <link rel="stylesheet" type="text/css" href="${rootURL}/plugin/pipeline-config-history/css/style.css"/>
                 <script src="${rootURL}/plugin/pipeline-config-history/highlight.js/highlight.pack.js"></script>
-                <script>hljs.initHighlightingOnLoad();</script>
+                <script src="${rootURL}/plugin/pipeline-config-history/initHighlighting.js"></script>
 
                 <st:include it="${it.project}" page="sidepanel.jelly" />
                 <l:main-panel>
