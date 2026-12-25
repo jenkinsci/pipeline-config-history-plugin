@@ -23,6 +23,8 @@
  */
 package org.jenkinsci.plugins.pipelineConfigHistory.model;
 
+import hudson.XmlFile;
+import org.jenkinsci.plugins.pipelineConfigHistory.PipelineConfigHistoryConsts;
 import org.jenkinsci.plugins.pipelineConfigHistory.PluginUtils;
 import org.jenkinsci.plugins.workflow.cps.CpsFlowDefinition;
 import org.jenkinsci.plugins.workflow.job.WorkflowJob;
@@ -32,6 +34,9 @@ import org.junit.Rule;
 import org.junit.Test;
 import org.jvnet.hudson.test.JenkinsRule;
 
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.Optional;
 
@@ -100,6 +105,32 @@ public class FilePipelineItemHistoryDaoTest {
 	}
 
 	@Test
+	public void getRevisionsSkipsRevisionUntilHistoryXmlIsWritten() throws Exception {
+		FilePipelineItemHistoryDao historyDao =
+				new FilePipelineItemHistoryDao(Files.createTempDirectory(
+					jenkinsRule.jenkins.getRootDir().toPath(), "pipeline-history").toFile());
+		createNewBuild(pipelineProject, SCRIPT);
+		historyDao.createHistory(pipelineProject, 1);
+		Map<String, PipelineHistoryDescription> completed = historyDao.getRevisions(pipelineProject);
+		assertEquals(1, completed.size());
+
+		Path completedBuildXml = historyDao.getMostRecentRevision(pipelineProject).toPath()
+				.resolve(PipelineConfigHistoryConsts.BUILD_XML_FILENAME);
+		String pendingId = "2099-01-01_00-00-00";
+		Path pending = Files.createDirectory(historyDao.getHistoryRootDirectory(pipelineProject)
+				.toPath().resolve(pendingId));
+		Files.copy(completedBuildXml, pending.resolve(PipelineConfigHistoryConsts.BUILD_XML_FILENAME));
+
+		assertEquals(completed.keySet(), historyDao.getRevisions(pipelineProject).keySet());
+
+		new XmlFile(pending.resolve(PipelineConfigHistoryConsts.HISTORY_XML_FILENAME).toFile())
+				.write(new PipelineHistoryDescription(pendingId, pipelineProject.getFullName(), "Jenkinsfile", 2));
+		Map<String, PipelineHistoryDescription> revisions = historyDao.getRevisions(pipelineProject);
+		assertEquals(2, revisions.size());
+		assertEquals(2, revisions.get(pendingId).getBuildNumber());
+	}
+
+	@Test
 	public void updateHistory() throws Exception {
 		createNewBuild(pipelineProject, SCRIPT);
 		PluginUtils.getHistoryDao().createHistory(pipelineProject, 1);
@@ -123,6 +154,46 @@ public class FilePipelineItemHistoryDaoTest {
 		createNewBuild(pipelineProject, SCRIPT);
 		PluginUtils.getHistoryDao().updateHistory(pipelineProject, 5);
 		assertEquals(4, PluginUtils.getHistoryDao().getRevisions(pipelineProject).size());
+	}
+
+	@Test
+	public void updateHistoryDoesNotCreateRevisionForScriptWithDifferentLineEndings()
+			throws Exception {
+		String scriptWithUnixLineEnding = "none {\n// café <pipeline> & history\n}";
+		String scriptWithWindowsLineEnding = "none {\r\n// café <pipeline> & history\r\n}";
+		createNewBuild(pipelineProject, scriptWithUnixLineEnding);
+		PipelineItemHistoryDao historyDao = PluginUtils.getHistoryDao();
+		historyDao.createHistory(pipelineProject, 1);
+
+		createNewBuild(pipelineProject, scriptWithWindowsLineEnding);
+		historyDao.updateHistory(pipelineProject, 2);
+
+		assertEquals(1, historyDao.getRevisions(pipelineProject).size());
+	}
+
+	@Test
+	public void updateHistoryComparesPipelineLibrariesByPathAndContent() throws Exception {
+		FilePipelineItemHistoryDao historyDao = new FilePipelineItemHistoryDao(Files.createTempDirectory(
+				jenkinsRule.jenkins.getRootDir().toPath(), "pipeline-history").toFile());
+		createNewBuild(pipelineProject, SCRIPT);
+		writeLibraryFile(pipelineProject.getBuildByNumber(1), "shared.groovy", "def value = 1");
+		historyDao.createHistory(pipelineProject, 1);
+
+		createNewBuild(pipelineProject, SCRIPT);
+		writeLibraryFile(pipelineProject.getBuildByNumber(2), "shared.groovy", "def value = 1");
+		historyDao.updateHistory(pipelineProject, 2);
+		assertEquals(1, historyDao.getRevisions(pipelineProject).size());
+
+		createNewBuild(pipelineProject, SCRIPT);
+		writeLibraryFile(pipelineProject.getBuildByNumber(3), "shared.groovy", "def value = 2");
+		historyDao.updateHistory(pipelineProject, 3);
+		assertEquals(2, historyDao.getRevisions(pipelineProject).size());
+	}
+
+	private void writeLibraryFile(WorkflowRun run, String name, String contents) throws Exception {
+		Path libraryFile = PluginUtils.getLibDir(run.getRootDir()).toPath().resolve(name);
+		Files.createDirectories(libraryFile.getParent());
+		Files.write(libraryFile, contents.getBytes(StandardCharsets.UTF_8));
 	}
 
 	@Test

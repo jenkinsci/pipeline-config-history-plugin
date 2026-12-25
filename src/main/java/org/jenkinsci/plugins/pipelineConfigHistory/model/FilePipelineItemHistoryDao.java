@@ -29,7 +29,9 @@ import hudson.XmlFile;
 import java.io.File;
 import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.text.ParseException;
 import java.text.SimpleDateFormat;
 import java.util.Arrays;
@@ -267,8 +269,15 @@ public class FilePipelineItemHistoryDao implements PipelineItemHistoryDao {
       return map;
     } else {
       for (File historyDir : files) {
-        map.put(historyDir.getName(),
-            getPipelineHistoryDescriptionFromHistoryXml(getHistoryXmlFile(historyDir)));
+        XmlFile historyXml = getHistoryXmlFile(historyDir);
+        try (InputStream input = Files.newInputStream(historyXml.getFile().toPath())) {
+          map.put(historyDir.getName(),
+              (PipelineHistoryDescription) historyXml.getXStream().fromXML(input));
+        } catch (NoSuchFileException ignored) {
+          // The writer copies build.xml before publishing history.xml.
+          LOG.log(Level.FINE, "Skipping pipeline history revision with missing metadata: {0}",
+              historyXml.getFile());
+        }
       }
     }
 
@@ -381,6 +390,10 @@ public class FilePipelineItemHistoryDao implements PipelineItemHistoryDao {
   public void purgeEntriesByAge(int maxAge, WorkflowJob workflowJob) {
     File historyRootDirectory = getHistoryRootDirectory(workflowJob);
     final File[] configurationDirectories = historyRootDirectory.listFiles(PipelineHistoryFileFilter.getInstance());
+    if (configurationDirectories == null) {
+      // A Pipeline that has never run has no history directory yet.
+      return;
+    }
 
     Arrays.stream(configurationDirectories).forEach( timestampedHistoryDir ->  {
       if (isTooOld(maxAge, timestampedHistoryDir)) {

@@ -12,7 +12,16 @@ On each completed build built from a pipeline config (including
 libraries) which differs from the latest history entry, a new history
 entry is created.
 
-**These information are stored:**
+## Where to find the history
+
+Open a **Pipeline** job in Jenkins and select **Pipeline Configuration History**
+in the left sidebar. For a Multibranch Pipeline, open an individual branch job.
+The link appears before the first build. The history is empty until a build
+completes and the plugin records its first revision.
+
+The Jenkins dashboard and Freestyle jobs do not have this menu item.
+
+## What the plugin stores
 
 -   The Jenkinsfile (or the pipeline script if you're not using pipeline
     via scm)
