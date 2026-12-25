@@ -49,7 +49,26 @@ public class PipelineConfigHistoryGlobalConfigurationITest {
   public JenkinsRule jenkinsRule = new JenkinsRule();
 
   @Test
-  public void configure() {
+  public void retentionSettersTrimValuesAndAllowClearingLimits() {
+    PipelineConfigHistoryGlobalConfiguration config = PipelineConfigHistoryGlobalConfiguration.get();
+    config.setMaxHistoryEntries(" 13 ");
+    config.setMaxDaysToKeepEntries(" 42 ");
+    assertEquals(Optional.of(13), config.getMaxHistoryEntriesOptional());
+    assertEquals(Optional.of(42), config.getMaxDaysToKeepEntriesOptional());
+
+    config.setMaxHistoryEntries(" ");
+    assertEquals(Optional.empty(), config.getMaxHistoryEntriesOptional());
+    assertEquals(Optional.of(42), config.getMaxDaysToKeepEntriesOptional());
+    config.setMaxDaysToKeepEntries("");
+    assertEquals(Optional.empty(), config.getMaxDaysToKeepEntriesOptional());
+  }
+
+  @Test
+  public void retentionFormBindsBothLimits() throws Exception {
+    setUpGlobalConfig(" 13 ", " 42 ");
+    PipelineConfigHistoryGlobalConfiguration config = PipelineConfigHistoryGlobalConfiguration.get();
+    assertEquals("13", config.getMaxHistoryEntries());
+    assertEquals("42", config.getMaxDaysToKeepEntries());
   }
 
   @Test
