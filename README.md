@@ -39,6 +39,23 @@ require a modification in your Jenkinsfile and/ or library scm.
 
 ------------------------------------------------------------------------
 
+## Configure retention with Jenkins Configuration as Code
+
+With the [Configuration as Code plugin](https://plugins.jenkins.io/configuration-as-code/)
+installed, add the following settings to your Jenkins YAML file. If you already
+have an `unclassified` section, add the plugin settings under it.
+
+```yaml
+unclassified:
+  pipelineConfigHistoryGlobalConfiguration:
+    maxHistoryEntries: "13"
+    maxDaysToKeepEntries: "42"
+```
+
+This example limits each job to 13 history entries and removes entries older
+than 42 days during periodic cleanup. Set either value to an empty string
+(`""`) to clear that limit.
+
 # Pictures
 
 #### Index Page

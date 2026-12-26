@@ -2,7 +2,6 @@ package org.jenkinsci.plugins.pipelineConfigHistory;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
-import net.sf.json.JSONObject;
 import org.jenkinsci.plugins.pipelineConfigHistory.model.PipelineConfigHistoryGlobalConfiguration;
 import org.jenkinsci.plugins.workflow.job.WorkflowJob;
 import org.junit.Rule;
@@ -18,10 +17,7 @@ public class PipelineConfigHistoryPurgerTest {
 
   @Test
   public void purgesExpiredRevisionsEvenWhenAnotherJobHasNoHistory() throws Exception {
-    JSONObject settings = new JSONObject();
-    settings.put("maxHistoryEntries", "");
-    settings.put("maxDaysToKeepEntries", "10");
-    PipelineConfigHistoryGlobalConfiguration.get().configure(null, settings);
+    PipelineConfigHistoryGlobalConfiguration.get().setMaxDaysToKeepEntries("10");
 
     WorkflowJob unbuilt = jenkinsRule.createProject(WorkflowJob.class, "a-unbuilt");
     WorkflowJob existing = jenkinsRule.createProject(WorkflowJob.class, "b-existing");
